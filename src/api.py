@@ -1,4 +1,6 @@
+
 from contextlib import asynccontextmanager
+from typing import Annotated
 
 from fastapi import FastAPI
 from pydantic import BaseModel, Field
@@ -12,7 +14,11 @@ async def lifespan(app: FastAPI):
     yield
 
 
-app = FastAPI(title="Smishing Detector API", version="1.0.0", lifespan=lifespan)
+app = FastAPI(
+    title="ScamShield API",
+    version="1.1.0",
+    lifespan=lifespan,
+)
 
 
 class Message(BaseModel):
@@ -20,7 +26,9 @@ class Message(BaseModel):
 
 
 class Batch(BaseModel):
-    messages: list[str] = Field(min_length=1, max_length=100)
+    messages: list[
+        Annotated[str, Field(min_length=1, max_length=1000)]
+    ] = Field(min_length=1, max_length=100)
 
 
 @app.get("/health")
@@ -35,4 +43,4 @@ def predict_one(msg: Message):
 
 @app.post("/predict/batch")
 def predict_batch(batch: Batch):
-    return {"results": [analyze(m[:1000]) for m in batch.messages]}
+    return {"results": [analyze(message) for message in batch.messages]}
