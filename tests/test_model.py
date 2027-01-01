@@ -1,5 +1,5 @@
-
-from src.predict import analyze, detect_upi_deception
+﻿
+from src.predict import analyze, detect_upi_deception, detect_advance_fee_scam
 
 
 # Original model tests
@@ -56,3 +56,31 @@ def test_scan_qr_to_receive_money_is_flagged():
 def test_normal_upi_payment_conversation_is_not_flagged():
     message = "I sent Rs 500 to my friend using UPI."
     assert detect_upi_deception(message) is False
+
+
+# Advance-fee scam detection tests
+def test_job_registration_fee_is_flagged():
+    message = "Work from home. Earn Rs 5000 daily. Pay Rs 499 registration fee."
+    assert detect_advance_fee_scam(message) is True
+
+
+def test_prize_processing_fee_is_flagged():
+    message = "You won Rs 10 lakh. Pay processing fee to claim your prize."
+    assert detect_advance_fee_scam(message) is True
+
+
+def test_ordinary_job_ad_is_not_flagged():
+    message = "We are hiring a software developer. Apply with your resume."
+    assert detect_advance_fee_scam(message) is False
+
+
+def test_prize_without_payment_request_is_not_flagged():
+    message = "Congratulations on winning the school science prize!"
+    assert detect_advance_fee_scam(message) is False
+
+
+def test_advance_fee_rule_in_analyze(small_bundle):
+    message = "Work from home. Earn Rs 5000 daily. Pay Rs 499 registration fee."
+    result = analyze(message)
+    assert result["label"] == "SCAM"
+    assert any("advance-fee scam" in flag for flag in result["red_flags"])
