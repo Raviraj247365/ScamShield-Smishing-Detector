@@ -115,6 +115,17 @@ def analyze(text: str) -> dict:
     else:
         label = "LEGIT"
 
+    if label == "SCAM":
+        risk_level = (
+            "CRITICAL"
+            if url_flag or upi_flag or advance_fee_flag
+            else "HIGH"
+        )
+    elif label == "SUSPICIOUS":
+        risk_level = "MEDIUM"
+    else:
+        risk_level = "LOW"
+
     flags = list(explain(text))
 
     if upi_flag:
@@ -138,6 +149,7 @@ def analyze(text: str) -> dict:
 
     return {
         "label": label,
+        "risk_level": risk_level,
         "ml_probability": round(prob, 4),
         "ml_threshold": round(thr, 4),
         "ml_flag": bool(ml_flag),

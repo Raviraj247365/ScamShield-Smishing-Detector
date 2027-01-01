@@ -1,4 +1,4 @@
-﻿
+
 from src.predict import analyze, detect_upi_deception, detect_advance_fee_scam
 
 
@@ -24,6 +24,7 @@ def test_output_schema(small_bundle):
     r = analyze("hello")
     assert {
         "label",
+        "risk_level",
         "ml_probability",
         "ml_threshold",
         "url_risk",
@@ -84,3 +85,25 @@ def test_advance_fee_rule_in_analyze(small_bundle):
     result = analyze(message)
     assert result["label"] == "SCAM"
     assert any("advance-fee scam" in flag for flag in result["red_flags"])
+
+
+def test_normal_upi_transfer_has_no_generic_payment_warnings():
+    from src.features import explain
+
+    flags = explain("I sent Rs 500 to my friend using UPI.")
+
+    assert "Mentions money / prizes" not in flags
+    assert "Contains payment / money-transfer language" not in flags
+
+
+def test_normal_message_has_low_risk_level(small_bundle):
+    result = analyze("Hey, are we still meeting for chai?")
+    assert result["risk_level"] == "LOW"
+
+
+def test_advance_fee_scam_has_critical_risk_level(small_bundle):
+    message = "Work from home. Earn Rs 5000 daily. Pay Rs 499 registration fee."
+    result = analyze(message)
+
+    assert result["label"] == "SCAM"
+    assert result["risk_level"] == "CRITICAL"

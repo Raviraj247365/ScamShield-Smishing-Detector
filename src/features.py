@@ -145,9 +145,19 @@ def extract_features(texts) -> np.ndarray:
 
 
 def explain(text: str) -> list:
-    """Human-readable text-level red flags."""
+    """Return contextual indicators without overstating ordinary payments."""
     f = dict(zip(FEATURE_NAMES, _row(text)))
+    low = str(text).lower()
     out = []
+
+    normal_transfer = bool(
+        re.search(
+            r"\b(?:i|we)\s+(?:sent|paid|transferred)\b"
+            r".{0,80}\b(?:my\s+)?"
+            r"(?:friend|family|brother|sister|colleague)\b",
+            low,
+        )
+    )
 
     if f["n_urgency"]:
         out.append("Urgency / threat language")
@@ -161,13 +171,13 @@ def explain(text: str) -> list:
     if f["has_phone"]:
         out.append("Contains a phone number")
 
-    if f["has_currency"]:
+    if f["has_currency"] and not normal_transfer:
         out.append("Mentions money / prizes")
 
     if f["n_upi_ids"]:
         out.append("Contains a recognizable UPI ID")
 
-    if f["n_payment_terms"]:
+    if f["n_payment_terms"] and not normal_transfer:
         out.append("Contains payment / money-transfer language")
 
     if f["n_kyc_terms"]:
