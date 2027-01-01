@@ -11,7 +11,9 @@ from src.api import app
 
 def test_health_and_predict(small_bundle):
     with TestClient(app) as c:
-        assert c.get("/health").json()["status"] == "ok"
+        health = c.get("/health").json()
+        assert health["status"] == "ok"
+        assert health["model_loaded"] is True
 
         r = c.post(
             "/predict",
@@ -70,3 +72,28 @@ def test_batch_rejects_more_than_100_messages(small_bundle):
         )
 
         assert response.status_code == 422
+
+
+
+def test_openapi_documents_response_models():
+    schema = app.openapi()
+
+    assert schema["info"]["version"] == "1.2.0"
+    assert schema["paths"]["/predict"]["post"]["responses"]["200"][
+        "content"
+    ]["application/json"]["schema"]["$ref"].endswith("/PredictionResponse")
+
+    assert schema["paths"]["/health"]["get"]["responses"]["200"][
+        "content"
+    ]["application/json"]["schema"]["$ref"].endswith("/HealthResponse")
+
+
+
+def test_openapi_documents_batch_response_model():
+    schema = app.openapi()
+    response_schema = schema["paths"]["/predict/batch"]["post"]["responses"]["200"][
+        "content"
+    ]["application/json"]["schema"]
+
+    assert response_schema["$ref"].endswith("/BatchResponse")
+    assert "BatchResponse" in schema["components"]["schemas"]

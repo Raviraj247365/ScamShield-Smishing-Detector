@@ -1,6 +1,5 @@
-
-from contextlib import asynccontextmanager
-from typing import Annotated
+﻿from contextlib import asynccontextmanager
+from typing import Annotated, Literal
 
 from fastapi import FastAPI
 from pydantic import BaseModel, Field
@@ -10,19 +9,28 @@ from .predict import analyze, load_bundle
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    load_bundle()  # fail fast if the model is missing
+    load_bundle()
     yield
 
 
 app = FastAPI(
     title="ScamShield API",
-    version="1.1.0",
+    description=(
+        "India-focused SMS scam detection using machine learning, "
+        "URL risk analysis, and Indian scam detection rules."
+    ),
+    version="1.2.0",
     lifespan=lifespan,
 )
 
 
 class Message(BaseModel):
-    text: str = Field(min_length=1, max_length=1000)
+    text: str = Field(
+        min_length=1,
+        max_length=1000,
+        description="SMS or message text to analyze.",
+        examples=["Your SBI KYC expired. Update now: http://example.xyz"],
+    )
 
 
 class Batch(BaseModel):
@@ -31,16 +39,64 @@ class Batch(BaseModel):
     ] = Field(min_length=1, max_length=100)
 
 
-@app.get("/health")
+class URLAnalysis(BaseModel):
+    url: str
+    host: str
+    risk: int = Field(ge=0, le=100)
+    brand: str | None
+    reasons: list[str]
+
+
+class PredictionResponse(BaseModel):
+    label: Literal["SCAM", "SUSPICIOUS", "LEGIT"]
+    risk_level: Literal["LOW", "MEDIUM", "HIGH", "CRITICAL"]
+    ml_probability: float = Field(ge=0, le=1)
+    ml_threshold: float = Field(ge=0, le=1)
+    ml_flag: bool
+    url_flag: bool
+    url_risk: int = Field(ge=0, le=100)
+    urls: list[URLAnalysis]
+    red_flags: list[str]
+
+
+class HealthResponse(BaseModel):
+    status: Literal["ok"]
+    model_loaded: bool
+
+
+class BatchResponse(BaseModel):
+    results: list[PredictionResponse]
+
+
+@app.get(
+    "/health",
+    response_model=HealthResponse,
+    summary="Check API health",
+    description="Checks API availability and confirms the model can be loaded.",
+    tags=["System"],
+)
 def health():
-    return {"status": "ok"}
+    load_bundle()
+    return {"status": "ok", "model_loaded": True}
 
 
-@app.post("/predict")
+@app.post(
+    "/predict",
+    response_model=PredictionResponse,
+    summary="Analyze one message",
+    description="Returns a scam verdict, risk level, URL analysis, and red flags.",
+    tags=["Detection"],
+)
 def predict_one(msg: Message):
     return analyze(msg.text)
 
 
-@app.post("/predict/batch")
+@app.post(
+    "/predict/batch",
+    response_model=BatchResponse,
+    summary="Analyze multiple messages",
+    description="Analyzes between 1 and 100 messages in one request.",
+    tags=["Detection"],
+)
 def predict_batch(batch: Batch):
     return {"results": [analyze(message) for message in batch.messages]}
