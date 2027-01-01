@@ -5,3 +5,4 @@ data/raw/
 models/*.joblib
 .DS_Store
 .pytest_cache/
+!models/smishing_model.joblib
