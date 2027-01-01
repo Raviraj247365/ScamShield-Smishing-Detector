@@ -96,6 +96,18 @@ def detect_advance_fee_scam(text: str) -> bool:
     return (job_context and job_fee) or (prize_context and prize_fee)
 
 
+
+def ensure_explanation(label: str, ml_flag: bool, flags: list) -> list:
+    """Avoid an empty explanation when the ML model alone flags a scam."""
+    if label == "SCAM" and ml_flag and not flags:
+        return [
+            "Machine-learning model detected patterns commonly associated "
+            "with scam messages. This is a model-based warning, not a "
+            "confirmed identification of a specific scam technique."
+        ]
+    return flags
+
+
 def analyze(text: str) -> dict:
     """Hybrid verdict: ML + URL rules + Indian scam safety rules."""
     b = load_bundle()
@@ -146,6 +158,8 @@ def analyze(text: str) -> dict:
             for reason in u["reasons"]
             if reason != "Official domain"
         ]
+
+    flags = ensure_explanation(label, ml_flag, flags)
 
     return {
         "label": label,

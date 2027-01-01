@@ -107,3 +107,18 @@ def test_advance_fee_scam_has_critical_risk_level(small_bundle):
 
     assert result["label"] == "SCAM"
     assert result["risk_level"] == "CRITICAL"
+
+def test_ml_only_scam_gets_fallback_explanation():
+    from src.predict import ensure_explanation
+
+    flags = ensure_explanation("SCAM", True, [])
+
+    assert len(flags) == 1
+    assert "Machine-learning model" in flags[0]
+
+
+def test_existing_explanations_are_preserved():
+    from src.predict import ensure_explanation
+
+    existing = ["Contains KYC / identity-verification language"]
+    assert ensure_explanation("SCAM", True, existing) == existing

@@ -97,3 +97,19 @@ def test_openapi_documents_batch_response_model():
 
     assert response_schema["$ref"].endswith("/BatchResponse")
     assert "BatchResponse" in schema["components"]["schemas"]
+
+def test_frontend_cors_preflight():
+    with TestClient(app) as c:
+        response = c.options(
+            "/predict",
+            headers={
+                "Origin": "http://localhost:5173",
+                "Access-Control-Request-Method": "POST",
+                "Access-Control-Request-Headers": "content-type",
+            },
+        )
+
+        assert response.status_code == 200
+        assert response.headers["access-control-allow-origin"] == (
+            "http://localhost:5173"
+        )
